@@ -4,7 +4,7 @@ import { asset, projects } from "@/lib/portfolio"
 export function Projects() {
   return (
     <section id="projects" className="section" aria-labelledby="work-title">
-      <div className="section-heading"><h2 id="work-title">Selected projects<i>.</i></h2><span className="section-meta">Engineering work</span></div>
+      <div className="section-heading"><h2 id="work-title">Selected projects<i>.</i></h2></div>
       <div className="projects-grid">
         {projects.map(project => (
           <article key={project.title} className="project-card">

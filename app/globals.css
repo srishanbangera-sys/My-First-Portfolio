@@ -1,4 +1,7 @@
-@import "tailwindcss";
+/* Keep the shared UI kit available without shipping utilities for unrendered components. */
+@import "tailwindcss" source(none);
+@source "../app";
+@source "../components/*.tsx";
 
 :root {
   color-scheme: dark;
@@ -54,7 +57,7 @@ button { color: inherit; }
 .nav-contact { padding-inline: 1rem; }
 .icon-button { width: 38px; background: transparent; }
 .nav-contact:hover, .icon-button:hover { border-color: var(--accent); }
-.menu, .moon, [data-theme="light"] .sun { display: none; }
+.menu, .nav-mobile-contact, .moon, [data-theme="light"] .sun { display: none; }
 [data-theme="light"] .moon { display: block; }
 .hero { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(0,.85fr); gap: clamp(2rem,6vw,7rem); align-items: center; padding-block: clamp(2.75rem,5.4vw,5.4rem); }
 .eyebrow, .section-meta, figcaption, .status { font: 500 .75rem/1.45 var(--mono); text-transform: uppercase; letter-spacing: .11em; }
@@ -141,7 +144,7 @@ footer { justify-content: space-between; border-top: 1px solid var(--line); padd
 @media (prefers-reduced-motion: no-preference) {
   @keyframes enter { from { opacity: .25; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes trace { from { transform: scaleX(.12); } to { transform: scaleX(1); } }
-  .hero h1 span, .portrait { animation: enter .55s both; }
+  .hero h1 span { animation: enter .55s both; }
   .hero h1 span:nth-child(2) { animation-delay: .07s; }
   .short-rule { animation: trace .55s ease-out; transform-origin: left; }
   .in-view { animation: enter .48s ease-out both; }
@@ -163,7 +166,7 @@ footer { justify-content: space-between; border-top: 1px solid var(--line); padd
   h1 { font-size: clamp(5.5rem,18vw,7.5rem); }
   .portrait { justify-self: start; max-width: 100%; }
   .portrait-mat { aspect-ratio: 1.35; }
-  .portrait-img { object-position: 50% 28%; }
+  .portrait-img { object-position: 50% 13%; }
   .projects-grid, .split-section { grid-template-columns: minmax(0,1fr); }
   .projects-grid { gap: 1.3rem; }
   .project-copy { padding: 1.25rem; }
@@ -174,18 +177,20 @@ footer { justify-content: space-between; border-top: 1px solid var(--line); padd
 }
 @media (max-width: 480px) {
   .header-inner { min-height: 62px; gap: .5rem; }
-  .brand { gap: .45rem; font-size: 1rem; }
+  .nav-contact { display: none; }
+  .nav-mobile-contact { display: block; }
+  .brand { white-space: nowrap; gap: .45rem; font-size: 1rem; }
   .nav-actions { gap: .35rem; }
   .nav-contact { padding-inline: .6rem; }
   .icon-button { width: 34px; }
   .skills-grid, .form-pair { grid-template-columns: 1fr; }
   .eyebrow { letter-spacing: .075em; }
-  .actions { gap: .55rem; }
+  .actions { display: grid; grid-template-columns: 1fr 1.08fr; gap: .45rem; }
+  .actions .button { width: 100%; white-space: nowrap; font-size: .875rem; padding-inline: .45rem; gap: .38rem; }
   .button { padding-inline: .9rem; }
 }
 @media (max-width: 360px) {
-  .brand > span:last-child { display: none; }
-  .actions { align-items: stretch; flex-direction: column; }
+  .actions { grid-template-columns: 1fr; }
   .actions .button { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {

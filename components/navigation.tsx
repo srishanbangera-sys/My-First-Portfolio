@@ -47,6 +47,7 @@ export function Navigation() {
         </a>
         <nav className={open ? "nav-links open" : "nav-links"} id="navigation" aria-label="Main navigation">
           {links.map(([label, id]) => <a key={id} href={"#" + id} aria-current={active === id ? "location" : undefined} onClick={() => setOpen(false)}>{label}</a>)}
+          <a className="nav-mobile-contact" href="#contact" onClick={() => setOpen(false)}>Contact</a>
         </nav>
         <div className="nav-actions">
           <button className="icon-button theme-button" aria-label="Toggle light and dark theme" onClick={() => setTheme(resolvedTheme === "light" ? "dark" : "light")}>
