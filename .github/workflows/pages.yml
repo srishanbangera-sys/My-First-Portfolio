@@ -1,0 +1,68 @@
+name: Build and deploy portfolio
+on:
+  push:
+    branches: [main, portfolio-redesign]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Export for the repository URL
+        run: npm run build
+        env:
+          PAGES_BUILD: 'true'
+          NEXT_PUBLIC_BASE_PATH: /My-First-Portfolio
+      - name: Audit the exported site on mobile and desktop
+        run: |
+          mkdir -p "$RUNNER_TEMP/portfolio-audit"
+          ln -s "$GITHUB_WORKSPACE/out" "$RUNNER_TEMP/portfolio-audit/My-First-Portfolio"
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory "$RUNNER_TEMP/portfolio-audit" > "$RUNNER_TEMP/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          export CHROME_PATH="$(command -v google-chrome)"
+          for device in mobile desktop; do
+            options=()
+            if [[ "$device" == desktop ]]; then options+=(--preset=desktop); fi
+            npx --yes lighthouse@12.8.2 http://127.0.0.1:8765/My-First-Portfolio/ \
+              "${options[@]}" --quiet --chrome-flags="--headless --no-sandbox" \
+              --output=json --output-path="$RUNNER_TEMP/$device.json"
+            node -e '
+              const report = require(process.argv[1])
+              if (report.runtimeError) throw Error(report.runtimeError.message)
+              for (const id of ["performance", "accessibility", "seo"]) {
+                const score = Math.round(report.categories[id].score * 100)
+                console.log(process.argv[2], id, score)
+              }
+              if (report.audits["errors-in-console"].score === 0) process.exitCode = 1
+            ' "$RUNNER_TEMP/$device.json" "$device" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

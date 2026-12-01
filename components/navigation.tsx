@@ -1,97 +1,63 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Menu, X } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { useEffect, useRef, useState } from "react"
+import { Menu, Moon, Sun, X } from "lucide-react"
+import { useTheme } from "next-themes"
 
-const navItems = [
-  { label: "Home", href: "#home" },
-  { label: "About", href: "#about" },
-  { label: "Skills", href: "#skills" },
-  { label: "Projects", href: "#projects" },
-  { label: "Research", href: "#research" },
-  { label: "Contact", href: "#contact" },
+const links = [
+  ["Projects", "projects"], ["About", "about"], ["Skills", "skills"],
+  ["Education", "education"], ["Resume", "resume"],
 ]
 
 export function Navigation() {
-  const [isOpen, setIsOpen] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState("")
   const [scrolled, setScrolled] = useState(false)
+  const { resolvedTheme, setTheme } = useTheme()
+  const trigger = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 50)
+    const sections = Array.from(document.querySelectorAll<HTMLElement>("main section[id]"))
+    const update = () => {
+      setScrolled(window.scrollY > 24)
+      const current = sections.filter(section => section.getBoundingClientRect().top <= 160).pop()
+      setActive(current?.id ?? "")
     }
-    window.addEventListener("scroll", handleScroll)
-    return () => window.removeEventListener("scroll", handleScroll)
+    update()
+    window.addEventListener("scroll", update, { passive: true })
+    return () => window.removeEventListener("scroll", update)
   }, [])
 
-  const handleNavClick = (href: string) => {
-    setIsOpen(false)
-    const element = document.querySelector(href)
-    element?.scrollIntoView({ behavior: "smooth" })
-  }
+  useEffect(() => {
+    if (!open) return
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setOpen(false); trigger.current?.focus() }
+    }
+    document.addEventListener("keydown", close)
+    return () => document.removeEventListener("keydown", close)
+  }, [open])
 
   return (
-    <nav
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled ? "bg-background/80 backdrop-blur-lg border-b border-border" : ""
-      }`}
-    >
-      <div className="container mx-auto px-4">
-        <div className="flex items-center justify-between h-16">
-          <a
-            href="#home"
-            className="text-xl font-semibold tracking-tight hover:text-accent-foreground transition-colors"
-            onClick={(e) => {
-              e.preventDefault()
-              handleNavClick("#home")
-            }}
-          >
-            Srishan Bangera
-          </a>
-
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-8">
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={(e) => {
-                  e.preventDefault()
-                  handleNavClick(item.href)
-                }}
-                className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {item.label}
-              </a>
-            ))}
-          </div>
-
-          {/* Mobile Navigation Toggle */}
-          <Button variant="ghost" size="icon" className="md:hidden" onClick={() => setIsOpen(!isOpen)}>
-            {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
+    <header className={"masthead" + (scrolled ? " scrolled" : "")} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+    }}>
+      <div className="shell header-inner">
+        <a href="#home" className="brand" aria-label="Srishan Bangera, home" onClick={() => setOpen(false)}>
+          <span className="monogram" aria-hidden="true">SB</span><span>Srishan Bangera</span>
+        </a>
+        <nav className={open ? "nav-links open" : "nav-links"} id="navigation" aria-label="Main navigation">
+          {links.map(([label, id]) => <a key={id} href={"#" + id} aria-current={active === id ? "location" : undefined} onClick={() => setOpen(false)}>{label}</a>)}
+        </nav>
+        <div className="nav-actions">
+          <button className="icon-button theme-button" aria-label="Toggle light and dark theme" onClick={() => setTheme(resolvedTheme === "light" ? "dark" : "light")}>
+            <Sun className="sun" size={18}/><Moon className="moon" size={18}/>
+          </button>
+          <a href="#contact" className="nav-contact" onClick={() => setOpen(false)}>Get in touch</a>
+          <button ref={trigger} className="icon-button menu" aria-label={open ? "Close navigation" : "Open navigation"} aria-controls="navigation" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? <X/> : <Menu/>}
+          </button>
         </div>
-
-        {/* Mobile Navigation Menu */}
-        {isOpen && (
-          <div className="md:hidden py-4 border-t border-border">
-            {navItems.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                onClick={(e) => {
-                  e.preventDefault()
-                  handleNavClick(item.href)
-                }}
-                className="block py-2 text-muted-foreground hover:text-foreground transition-colors"
-              >
-                {item.label}
-              </a>
-            ))}
-          </div>
-        )}
       </div>
-    </nav>
+    </header>
   )
 }
