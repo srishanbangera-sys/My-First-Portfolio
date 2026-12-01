@@ -1,0 +1,82 @@
+name: Build and deploy portfolio
+on:
+  push:
+    branches: [main, portfolio-redesign]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Export for the repository URL
+        run: npm run build
+        env:
+          PAGES_BUILD: 'true'
+          NEXT_PUBLIC_BASE_PATH: /My-First-Portfolio
+      - name: Audit the exported site on mobile and desktop
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/portfolio-audit"
+          cp -R "$GITHUB_WORKSPACE/out" "$RUNNER_TEMP/portfolio-audit/My-First-Portfolio"
+          export CHROME_PATH="$(command -v google-chrome)"
+          audit_tools="$RUNNER_TEMP/audit-tools"
+          audit_results="$RUNNER_TEMP/audit-results"
+          mkdir -p "$audit_results"
+          npm install --prefix "$audit_tools" --no-audit --no-fund lighthouse@12.8.2 puppeteer-core@24 serve@14
+          # Match the compressed HTML, CSS, and JavaScript delivery used by GitHub Pages.
+          "$audit_tools/node_modules/.bin/serve" "$RUNNER_TEMP/portfolio-audit" -l tcp://127.0.0.1:8765 --no-clipboard > "$RUNNER_TEMP/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS -o /dev/null http://127.0.0.1:8765/My-First-Portfolio/
+          node scripts/check-portfolio.cjs "$audit_tools" http://127.0.0.1:8765/My-First-Portfolio/ "$audit_results"
+          for device in mobile desktop; do
+            options=()
+            if [[ "$device" == desktop ]]; then options+=(--preset=desktop); fi
+            "$audit_tools/node_modules/.bin/lighthouse" http://127.0.0.1:8765/My-First-Portfolio/ \
+              "${options[@]}" --quiet --chrome-flags="--headless --no-sandbox" \
+              --output=json --output-path="$audit_results/$device.json"
+            node -e '
+              const report = require(process.argv[1])
+              if (report.runtimeError) throw Error(report.runtimeError.message)
+              for (const id of ["performance", "accessibility", "seo"]) {
+                const score = Math.round(report.categories[id].score * 100)
+                console.log(process.argv[2], id, score)
+              }
+              if (report.audits["errors-in-console"].score === 0) process.exitCode = 1
+            ' "$audit_results/$device.json" "$device" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portfolio-audit
+          path: ${{ runner.temp }}/audit-results
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish on GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

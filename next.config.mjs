@@ -1,11 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-  images: {
-    unoptimized: true,
-  },
+  ...(process.env.PAGES_BUILD === "true" && { output: "export", trailingSlash: true }),
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? "",
+  images: { unoptimized: true },
 }
 
 export default nextConfig
