@@ -25,6 +25,7 @@ jobs:
           PAGES_BUILD: 'true'
           NEXT_PUBLIC_BASE_PATH: /My-First-Portfolio
       - name: Audit the exported site on mobile and desktop
+        shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/portfolio-audit"
           ln -s "$GITHUB_WORKSPACE/out" "$RUNNER_TEMP/portfolio-audit/My-First-Portfolio"
@@ -32,12 +33,17 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           export CHROME_PATH="$(command -v google-chrome)"
+          audit_tools="$RUNNER_TEMP/audit-tools"
+          audit_results="$RUNNER_TEMP/audit-results"
+          mkdir -p "$audit_results"
+          npm install --prefix "$audit_tools" --no-audit --no-fund lighthouse@12.8.2 puppeteer-core@24
+          node scripts/check-portfolio.cjs "$audit_tools" http://127.0.0.1:8765/My-First-Portfolio/ "$audit_results"
           for device in mobile desktop; do
             options=()
             if [[ "$device" == desktop ]]; then options+=(--preset=desktop); fi
-            npx --yes lighthouse@12.8.2 http://127.0.0.1:8765/My-First-Portfolio/ \
+            "$audit_tools/node_modules/.bin/lighthouse" http://127.0.0.1:8765/My-First-Portfolio/ \
               "${options[@]}" --quiet --chrome-flags="--headless --no-sandbox" \
-              --output=json --output-path="$RUNNER_TEMP/$device.json"
+              --output=json --output-path="$audit_results/$device.json"
             node -e '
               const report = require(process.argv[1])
               if (report.runtimeError) throw Error(report.runtimeError.message)
@@ -46,8 +52,14 @@ jobs:
                 console.log(process.argv[2], id, score)
               }
               if (report.audits["errors-in-console"].score === 0) process.exitCode = 1
-            ' "$RUNNER_TEMP/$device.json" "$device" | tee -a "$GITHUB_STEP_SUMMARY"
+            ' "$audit_results/$device.json" "$device" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portfolio-audit
+          path: ${{ runner.temp }}/audit-results
+          if-no-files-found: ignore
       - uses: actions/upload-pages-artifact@v3
         with:
           path: out
