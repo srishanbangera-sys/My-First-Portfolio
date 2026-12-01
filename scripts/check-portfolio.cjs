@@ -50,6 +50,7 @@ async function check() {
       if (width === 1440) {
         await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }])
         await page.goto(site, { waitUntil: "networkidle0" })
+        assert(await page.$eval("#contact form", element => element.hasAttribute("data-scroll-pending")), "Below-fold contact should wait for scrolling")
         await page.$eval("#skills", element => element.scrollIntoView({ behavior: "instant" }))
         await page.waitForFunction(() =>
           Array.from(document.querySelectorAll(".skill-group")).some(element =>
@@ -60,6 +61,7 @@ async function check() {
         await page.waitForFunction(() =>
           Array.from(document.querySelectorAll(".skill-group")).every(element => element.getAnimations().length === 0)
         )
+        assert.equal(await page.$$eval("[data-scroll-pending]", elements => elements.length), 0)
         console.log("Scroll reveals and live reduced-motion changes passed")
       }
       assert.deepEqual(errors, [])

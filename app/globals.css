@@ -258,3 +258,18 @@ input:focus, textarea:focus {
   .portrait { transition: transform .5s cubic-bezier(.2,.7,.2,1); }
   .portrait:hover { transform: perspective(1000px) rotateY(-3deg) rotateX(1deg); }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-scroll-pending] { opacity: 0; }
+  @supports (animation-timeline: view()) {
+    @keyframes image-scroll {
+      from { transform: scale(1.08) translateY(-2%); }
+      to { transform: scale(1.02) translateY(2%); }
+    }
+    .project-image img {
+      animation: image-scroll linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+  }
+}
