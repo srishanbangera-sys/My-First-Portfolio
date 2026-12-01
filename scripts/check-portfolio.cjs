@@ -47,6 +47,21 @@ async function check() {
       await page.waitForSelector('html[data-theme="light"]')
       await page.click(".theme-button")
       await page.waitForSelector('html[data-theme="dark"]')
+      if (width === 1440) {
+        await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }])
+        await page.goto(site, { waitUntil: "networkidle0" })
+        await page.$eval("#skills", element => element.scrollIntoView({ behavior: "instant" }))
+        await page.waitForFunction(() =>
+          Array.from(document.querySelectorAll(".skill-group")).some(element =>
+            element.getAnimations().some(animation => animation.playState === "running")
+          )
+        )
+        await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }])
+        await page.waitForFunction(() =>
+          Array.from(document.querySelectorAll(".skill-group")).every(element => element.getAnimations().length === 0)
+        )
+        console.log("Scroll reveals and live reduced-motion changes passed")
+      }
       assert.deepEqual(errors, [])
       await page.close()
       console.log(width + "px layout and interactions passed")
